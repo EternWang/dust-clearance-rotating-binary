@@ -5,16 +5,16 @@ Its radius is three times the distance *D* between the two stars.
 
 <picture>
   <source type="image/avif" srcset="figures/orbit_evolution.avif">
-  <img src="figures/orbit_evolution.gif" width="720" alt="Two stars orbit their common center as a disk of dust fans into curved streams. At t = 6.30, 1,064 grains have yet to cross the boundary.">
+  <img src="figures/orbit_evolution.gif" width="720" alt="A white star and a violet star orbit their common center as blue and orange dust fans into curved streams. At t = 6.30, 1,064 grains have yet to cross the boundary.">
 </picture>
 
 The loop plays two orbits in 10 seconds. The clock in the upper left shows
 simulation time, from *t* = 0 to *t* = 6.30.
 
-The star colors distinguish the two bodies. Dust color records each grain’s
-fate through *t* = 40. Blue grains stay inside. Orange grains disappear at
-their first crossing. Of the 1,064 grains still visible when the loop ends,
-585 are orange and cross later.
+The white star is three times as massive as the violet star. Both stars
+attract every grain. Blue grains stay inside the circle through *t* = 40.
+Orange grains disappear at their first crossing. Of the 1,064 grains still
+visible when the loop ends, 585 are orange and cross later.
 
 [Full animation (MP4)](https://raw.githubusercontent.com/EternWang/dust-clearance-rotating-binary/main/figures/orbit_evolution.mp4) · [Simulation](src/simulate_dust.py) · [Course report](report/final_project_129_updated.pdf)
 
@@ -38,10 +38,10 @@ finish within 0.05 *D* of either star.
 
 ## The experiment
 
-One star has three times the mass of the other. A fourth-order Runge–Kutta
-integrator advances the stars and the grains together. The grains feel both
-stars but exert no force on them or on one another. Gravity is softened within
-0.05 *D* of each star. Initial grain radii range from 0.5 to 2 *D*.
+A fourth-order Runge–Kutta integrator advances the stars and the grains
+together. The grains exert no force on the stars or on one another.
+Gravity is softened within 0.05 *D* of each star. Initial grain radii range
+from 0.5 to 2 *D*.
 
 The animation and [radial profiles](figures/instability_diagnostics.png) use
 the original step of 0.02 and seed 42. Two neighboring bins, centered at

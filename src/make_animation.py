@@ -19,6 +19,8 @@ WIDTH, HEIGHT = 840, 560
 UNIT = 84
 INK, TEXT = 0xFF000000, 0xFFDAE6EE
 ICE, AMBER = 0xFF89DBFF, 0xFFFFB274
+# The two star identities are independent of the dust outcome colors.
+PRIMARY_STAR, SECONDARY_STAR = 0xFFF8F8FF, 0xFFCC79FF
 FACE = skia.Typeface.MakeFromFile(font_manager.findfont("DejaVu Sans"))
 
 
@@ -57,8 +59,8 @@ def star(canvas, xy, radius, color):
     rgb = color & 0xFFFFFF
     glow(canvas, center, 8*radius, [0xE0000000 | rgb, 0x45000000 | rgb,
                                    0x11000000 | rgb, rgb], [0, .2, .55, 1])
-    glow(canvas, center, 1.55*radius, [0xFFFFFFFF, 0xFFFFFBEF, color, rgb],
-         [0, .46, .65, 1])
+    glow(canvas, center, 1.55*radius, [0xFFFFFFFF, 0xFFFFFFFF, color, rgb],
+         [0, .25, .64, 1])
 
 
 def points(xy):
@@ -113,7 +115,7 @@ def render(data, step, width):
     staying = np.flatnonzero(exits < 0)
     grains(canvas, tail, outgoing, AMBER)
     grains(canvas, tail, staying, ICE)
-    for orbit, r, tint in [(primary, 8.5, 0xFFFFA143), (secondary, 6, 0xFF52BAFF)]:
+    for orbit, r, tint in [(primary, 8.5, PRIMARY_STAR), (secondary, 6, SECONDARY_STAR)]:
         track = trail(orbit, step, 60)
         for age, (a, b) in enumerate(zip(track[-2::-1], track[::-1])):
             strength = (1-age/60)**1.4
