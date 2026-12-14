@@ -124,15 +124,21 @@ def export(data, target, width, fps, end, speed):
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo",
            "-pix_fmt", "rgba", "-s", f"{width}x{width*HEIGHT//WIDTH}", "-r", str(fps),
            "-i", "pipe:0"]
-    if target.suffix.lower() == ".gif":
+    gif = target.suffix.lower() == ".gif"
+    if gif:
+        # GIF timestamps use centiseconds. Count the final frame in the duration.
+        seconds = 10 if speed is None else end / speed
+        frame_count = max(2, round(seconds * fps))
+        last_delay = round(100 * seconds) - round(100 * (frame_count - 1) / fps)
         cmd += ["-filter_complex",
                 "split[a][b];[a]palettegen=max_colors=80:reserve_transparent=0[p];"
                 "[b][p]paletteuse=dither=none:diff_mode=rectangle",
-                "-loop", "0", "-final_delay", "65"]
+                "-loop", "0", "-final_delay", str(max(2, last_delay))]
     else:
+        frame_count = round(end * fps / (speed or 1)) + 1
         cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16",
                 "-movflags", "+faststart"]
-    steps = np.rint(np.linspace(0, end / Params.dt, round(end * fps / speed)+1))
+    steps = np.rint(np.linspace(0, end / Params.dt, frame_count))
     with subprocess.Popen(cmd + [str(target)], stdin=subprocess.PIPE) as process:
         for step in steps.astype(int):
             process.stdin.write(render(data, step, width).tobytes())
@@ -145,11 +151,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "figures/orbit_evolution.gif")
     parser.add_argument("--width", type=int, default=720)
-    parser.add_argument("--fps", type=int, default=20)
+    parser.add_argument("--fps", type=int, default=15)
     parser.add_argument("--end", type=float, default=6.3)
-    parser.add_argument("--speed", type=float, default=1, help="Model time units per second")
+    parser.add_argument("--speed", type=float,
+                        help="Model time units per second (default: 10 s GIF or 1 unit/s MP4)")
     args = parser.parse_args()
-    if args.width < 300 or args.width % 6 or args.fps <= 0 or args.speed <= 0:
+    if args.width < 300 or args.width % 6 or args.fps <= 0 or (args.speed is not None and args.speed <= 0):
         parser.error("Use width >= 300 divisible by 6, positive fps and positive speed")
     if args.output.suffix.lower() not in {".gif", ".mp4"} or not 0 < args.end <= Params.steps*Params.dt:
         parser.error("Choose .gif or .mp4 and an end time in (0, 40]")

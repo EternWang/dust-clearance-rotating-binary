@@ -5,7 +5,7 @@ Its radius is three times the distance between the two stars.
 
 <img src="figures/orbit_evolution.gif" width="720" alt="Two stars orbit their common center as a disk of dust fans into curved streams. At t = 6.30, 1,064 grains have yet to cross the boundary.">
 
-The stars orbit their common center with a separation of *D*. Blue grains stay
+The 10-second loop shows the first two orbits. The stars are *D* apart. Blue grains stay
 inside the circle through *t* = 40. Orange grains disappear at their first
 crossing.
 
