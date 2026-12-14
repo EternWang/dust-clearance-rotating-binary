@@ -1,7 +1,7 @@
 # Dust around a rotating binary
 
 In just over two orbits, 936 of the 2,000 dust grains cross the dashed circle.
-Its radius is three times the distance between the two stars.
+Its radius is three times the distance *D* between the two stars.
 
 <picture>
   <source type="image/avif" srcset="figures/orbit_evolution.avif">
@@ -11,8 +11,10 @@ Its radius is three times the distance between the two stars.
 The loop plays two orbits in 10 seconds. The clock in the upper left shows
 simulation time, from *t* = 0 to *t* = 6.30.
 
-The stars are *D* apart. Blue grains stay inside the circle through *t* = 40.
-Orange grains disappear at their first crossing.
+The star colors distinguish the two bodies. Dust color records each grain’s
+fate through *t* = 40. Blue grains stay inside. Orange grains disappear at
+their first crossing. Of the 1,064 grains still visible when the loop ends,
+585 are orange and cross later.
 
 [Full animation (MP4)](https://raw.githubusercontent.com/EternWang/dust-clearance-rotating-binary/main/figures/orbit_evolution.mp4) · [Simulation](src/simulate_dust.py) · [Course report](report/final_project_129_updated.pdf)
 
@@ -63,9 +65,10 @@ use `python src/check_timestep.py --plot-only`.
 
 The [archived run](outputs/sim_results.npz) stores every twentieth step.
 The animation script reruns the model and checks all 101 stored snapshots
-and every first-crossing time before rendering. The 1440 × 960 AVIF shows
-all 316 states from step 0 through 315 at 31.6 frames per second. The smaller
-GIF is a fallback for browsers without AVIF support.
+and every first-crossing time before rendering. For the 1440 × 960, 60 fps
+preview, the renderer linearly interpolates each position between consecutive
+RK4 steps. The particle count uses the original crossing times. Browsers
+without AVIF support use the 15 fps GIF.
 
 Use FFmpeg with the animated AVIF muxer and libaom-av1, plus the Python
 bindings for Skia.

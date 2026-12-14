@@ -65,13 +65,27 @@ def points(xy):
     return list(zip(*xy.T.tolist()))
 
 
+def trail(history, step, length):
+    """Slide a fixed-length trail along the segments between RK4 samples."""
+    index = int(step)
+    fraction = step - index
+    start = max(0, index - length)
+    samples = history[start:index + 1]
+    if fraction == 0:
+        return samples
+    following = history[start + 1:index + 2]
+    shifted = samples + np.float32(fraction) * (following - samples)
+    if index < length:
+        return np.concatenate((history[:1], shifted))
+    return shifted
+
+
 def grains(canvas, history, ids, color):
     if not len(ids):
         return
     track = history[:, ids]
     canvas_points = points(track[-1])
-    # A fading tail follows the original samples. Each segment joins
-    # adjacent RK4 states of the same grain, never an interpolated orbit.
+    # Each fading tail follows a single grain through simulation time.
     for age, (a, b) in enumerate(zip(track[-2::-1], track[::-1])):
         weight = (1 - age / 22) ** 1.6
         pairs = np.stack([a, b], axis=1).reshape(-1, 2)
@@ -93,17 +107,18 @@ def render(data, step, width):
     ring.setStyle(skia.Paint.kStroke_Style)
     ring.setPathEffect(skia.DashPathEffect.Make([3, 6], 0))
     canvas.drawCircle(0, 0, Params.max_radius * UNIT, ring)
-    tail = dust[max(0, step-22):step+1]
+    tail = trail(dust, step, 22)
+    # A grain disappears at its recorded crossing, even between display frames.
     outgoing = np.flatnonzero(exits > step)
     staying = np.flatnonzero(exits < 0)
     grains(canvas, tail, outgoing, AMBER)
     grains(canvas, tail, staying, ICE)
     for orbit, r, tint in [(primary, 8.5, 0xFFFFA143), (secondary, 6, 0xFF52BAFF)]:
-        track = orbit[max(0, step-60):step+1]
+        track = trail(orbit, step, 60)
         for age, (a, b) in enumerate(zip(track[-2::-1], track[::-1])):
             strength = (1-age/60)**1.4
             canvas.drawLine(*a, *b, paint(tint, 2.5*strength, strength))
-        star(canvas, orbit[step], r, tint)
+        star(canvas, track[-1], r, tint)
 
     canvas.translate(-WIDTH/2, -HEIGHT/2)
     font = skia.Font(FACE, 18)
@@ -124,11 +139,8 @@ def export(data, target, width, fps, end, speed):
     fmt = target.suffix.lower()
     if fmt in {".avif", ".gif"}:
         seconds = 10 if speed is None else end / speed
-        if fmt == ".avif" and fps is None:
-            # One frame per RK4 state, including the initial and final states.
-            frame_count = round(end / Params.dt) + 1
-        else:
-            frame_count = max(2, round(seconds * (fps or 15)))
+        rate = fps or (60 if fmt == ".avif" else 15)
+        frame_count = max(2, round(seconds * rate))
         # Include the last frame's display time in the loop.
         rate = Fraction(frame_count / seconds).limit_denominator(10000)
     else:
@@ -141,7 +153,7 @@ def export(data, target, width, fps, end, speed):
     if fmt == ".avif":
         # Preserve the color of narrow trails at high pixel densities.
         cmd += ["-c:v", "libaom-av1", "-cpu-used", "6", "-row-mt", "1",
-                "-threads", "8", "-tiles", "2x1", "-crf", "25", "-b:v", "0",
+                "-threads", "8", "-tiles", "2x1", "-crf", "34", "-b:v", "0",
                 "-pix_fmt", "yuv444p", "-loop", "0"]
     elif fmt == ".gif":
         # GIF timestamps use centiseconds. Use a global palette to avoid flicker.
@@ -153,9 +165,11 @@ def export(data, target, width, fps, end, speed):
     else:
         cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16",
                 "-movflags", "+faststart"]
-    steps = np.rint(np.linspace(0, end / Params.dt, frame_count))
+    steps = np.linspace(0, end / Params.dt, frame_count)
+    if fmt != ".avif":
+        steps = np.rint(steps).astype(int)
     with subprocess.Popen(cmd + [str(target)], stdin=subprocess.PIPE) as process:
-        for step in steps.astype(int):
+        for step in steps:
             process.stdin.write(render(data, step, width).tobytes())
         process.stdin.close()
         if process.wait():
@@ -167,7 +181,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "figures/orbit_evolution.avif")
     parser.add_argument("--width", type=int, help="Default: 1440 for AVIF, 720 otherwise")
     parser.add_argument("--fps", type=float,
-                        help="Default: one frame per simulation step for AVIF, 15 fps otherwise")
+                        help="Default: 60 fps for AVIF, 15 fps otherwise")
     parser.add_argument("--end", type=float, default=6.3)
     parser.add_argument("--speed", type=float,
                         help="Model time units per second (default: 10 s loop or 1 unit/s MP4)")
