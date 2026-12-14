@@ -132,6 +132,14 @@ def render(data, step, width):
     for x in (30, 30+UNIT):
         canvas.drawLine(x, 522, x, 530, bar)
     canvas.drawString("1 D", 58, 514, skia.Font(FACE, 16), paint(TEXT))
+
+    # Dust colors describe the full simulation, even in the two-orbit preview.
+    end = Params.steps * Params.dt
+    legend = [(ICE, f"Inside through t = {end:g}"), (AMBER, f"Crosses by t = {end:g}")]
+    left = WIDTH - 28 - max(font.measureText(text) for _, text in legend)
+    for y, (color, text) in zip((501, 529), legend):
+        canvas.drawCircle(left - 16, y - 6.5, 5.5, paint(color))
+        canvas.drawString(text, left, y, font, paint(TEXT))
     return surface.makeImageSnapshot().toarray(colorType=skia.ColorType.kRGBA_8888_ColorType)
 
 
