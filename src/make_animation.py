@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -118,23 +119,38 @@ def render(data, step, width):
 
 
 def export(data, target, width, fps, end, speed):
-    """Pipe raw frames into one encoder. Use a global palette to avoid GIF flicker."""
+    """Pipe simulation states directly to FFmpeg at the playback rate."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo",
-           "-pix_fmt", "rgba", "-s", f"{width}x{width*HEIGHT//WIDTH}", "-r", str(fps),
-           "-i", "pipe:0"]
-    gif = target.suffix.lower() == ".gif"
-    if gif:
-        # GIF timestamps use centiseconds. Count the final frame in the duration.
+    fmt = target.suffix.lower()
+    if fmt in {".avif", ".gif"}:
         seconds = 10 if speed is None else end / speed
-        frame_count = max(2, round(seconds * fps))
-        last_delay = round(100 * seconds) - round(100 * (frame_count - 1) / fps)
+        if fmt == ".avif" and fps is None:
+            # One frame per RK4 state, including the initial and final states.
+            frame_count = round(end / Params.dt) + 1
+        else:
+            frame_count = max(2, round(seconds * (fps or 15)))
+        # Include the last frame's display time in the loop.
+        rate = Fraction(frame_count / seconds).limit_denominator(10000)
+    else:
+        rate = fps or 15
+        frame_count = round(end * rate / (speed or 1)) + 1
+
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo",
+           "-pix_fmt", "rgba", "-s", f"{width}x{width*HEIGHT//WIDTH}", "-r", str(rate),
+           "-i", "pipe:0"]
+    if fmt == ".avif":
+        # Preserve the color of narrow trails at high pixel densities.
+        cmd += ["-c:v", "libaom-av1", "-cpu-used", "6", "-row-mt", "1",
+                "-threads", "8", "-tiles", "2x1", "-crf", "25", "-b:v", "0",
+                "-pix_fmt", "yuv444p", "-loop", "0"]
+    elif fmt == ".gif":
+        # GIF timestamps use centiseconds. Use a global palette to avoid flicker.
+        last_delay = round(100 * seconds) - round(100 * (frame_count - 1) / rate)
         cmd += ["-filter_complex",
                 "split[a][b];[a]palettegen=max_colors=80:reserve_transparent=0[p];"
                 "[b][p]paletteuse=dither=none:diff_mode=rectangle",
                 "-loop", "0", "-final_delay", str(max(2, last_delay))]
     else:
-        frame_count = round(end * fps / (speed or 1)) + 1
         cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16",
                 "-movflags", "+faststart"]
     steps = np.rint(np.linspace(0, end / Params.dt, frame_count))
@@ -148,15 +164,19 @@ def export(data, target, width, fps, end, speed):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "figures/orbit_evolution.gif")
-    parser.add_argument("--width", type=int, default=720)
-    parser.add_argument("--fps", type=int, default=15)
+    parser.add_argument("--output", type=Path, default=ROOT / "figures/orbit_evolution.avif")
+    parser.add_argument("--width", type=int, help="Default: 1440 for AVIF, 720 otherwise")
+    parser.add_argument("--fps", type=float,
+                        help="Default: one frame per simulation step for AVIF, 15 fps otherwise")
     parser.add_argument("--end", type=float, default=6.3)
     parser.add_argument("--speed", type=float,
-                        help="Model time units per second (default: 10 s GIF or 1 unit/s MP4)")
+                        help="Model time units per second (default: 10 s loop or 1 unit/s MP4)")
     args = parser.parse_args()
-    if args.width < 300 or args.width % 6 or args.fps <= 0 or (args.speed is not None and args.speed <= 0):
+    fmt = args.output.suffix.lower()
+    if args.width is None:
+        args.width = 1440 if fmt == ".avif" else 720
+    if args.width < 300 or args.width % 6 or any(v is not None and v <= 0 for v in (args.fps, args.speed)):
         parser.error("Use width >= 300 divisible by 6, positive fps and positive speed")
-    if args.output.suffix.lower() not in {".gif", ".mp4"} or not 0 < args.end <= Params.steps*Params.dt:
-        parser.error("Choose .gif or .mp4 and an end time in (0, 40]")
+    if fmt not in {".avif", ".gif", ".mp4"} or not 0 < args.end <= Params.steps*Params.dt:
+        parser.error("Choose .avif, .gif or .mp4 and an end time in (0, 40]")
     export(trajectories(), args.output, args.width, args.fps, args.end, args.speed)

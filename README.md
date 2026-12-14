@@ -3,7 +3,10 @@
 In just over two orbits, 936 of the 2,000 dust grains cross the dashed circle.
 Its radius is three times the distance between the two stars.
 
-<img src="figures/orbit_evolution.gif" width="720" alt="Two stars orbit their common center as a disk of dust fans into curved streams. At t = 6.30, 1,064 grains have yet to cross the boundary.">
+<picture>
+  <source type="image/avif" srcset="figures/orbit_evolution.avif">
+  <img src="figures/orbit_evolution.gif" width="720" alt="Two stars orbit their common center as a disk of dust fans into curved streams. At t = 6.30, 1,064 grains have yet to cross the boundary.">
+</picture>
 
 The loop plays two orbits in 10 seconds. The clock in the upper left shows
 simulation time, from *t* = 0 to *t* = 6.30.
@@ -60,12 +63,17 @@ use `python src/check_timestep.py --plot-only`.
 
 The [archived run](outputs/sim_results.npz) stores every twentieth step.
 The animation script reruns the model and checks all 101 stored snapshots
-and every first-crossing time before rendering. It requires FFmpeg on the
-path and the Python bindings for Skia.
+and every first-crossing time before rendering. The 1440 × 960 AVIF shows
+all 316 states from step 0 through 315 at 31.6 frames per second. The smaller
+GIF is a fallback for browsers without AVIF support.
+
+Use FFmpeg with the animated AVIF muxer and libaom-av1, plus the Python
+bindings for Skia.
 
 ```bash
 python -m pip install skia-python==144.1
 python src/make_animation.py
+python src/make_animation.py --output figures/orbit_evolution.gif
 python src/make_animation.py --output full.mp4 --width 1512 --fps 30 --end 40 --speed 1.25
 ffmpeg -i full.mp4 -vf scale=1080:720 -c:v libx264 -crf 21 -movflags +faststart figures/orbit_evolution.mp4
 ```
