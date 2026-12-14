@@ -5,9 +5,11 @@ Its radius is three times the distance between the two stars.
 
 <img src="figures/orbit_evolution.gif" width="720" alt="Two stars orbit their common center as a disk of dust fans into curved streams. At t = 6.30, 1,064 grains have yet to cross the boundary.">
 
-The 10-second loop shows the first two orbits. The stars are *D* apart. Blue grains stay
-inside the circle through *t* = 40. Orange grains disappear at their first
-crossing.
+The loop plays two orbits in 10 seconds. The clock in the upper left shows
+simulation time, from *t* = 0 to *t* = 6.30.
+
+The stars are *D* apart. Blue grains stay inside the circle through *t* = 40.
+Orange grains disappear at their first crossing.
 
 [Full animation (MP4)](https://raw.githubusercontent.com/EternWang/dust-clearance-rotating-binary/main/figures/orbit_evolution.mp4) · [Simulation](src/simulate_dust.py) · [Course report](report/final_project_129_updated.pdf)
 

@@ -16,7 +16,7 @@ from simulate_dust import Params, run
 ROOT = Path(__file__).resolve().parents[1]
 WIDTH, HEIGHT = 840, 560
 UNIT = 84
-INK, TEXT = 0xFF070F1C, 0xFFDAE6EE
+INK, TEXT = 0xFF000000, 0xFFDAE6EE
 ICE, AMBER = 0xFF89DBFF, 0xFFFFB274
 FACE = skia.Typeface.MakeFromFile(font_manager.findfont("DejaVu Sans"))
 
@@ -88,7 +88,6 @@ def render(data, step, width):
     canvas.scale(width/WIDTH, width/WIDTH)
     canvas.clear(INK)
     canvas.translate(WIDTH/2, HEIGHT/2)
-    glow(canvas, (0, 0), 281, [0xFF172B41, 0xFF0C1A2C, INK], [0, .68, 1])
     ring = paint(0xFF98B5CA, 1, .42)
     ring.setStyle(skia.Paint.kStroke_Style)
     ring.setPathEffect(skia.DashPathEffect.Make([3, 6], 0))
