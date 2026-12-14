@@ -1,4 +1,4 @@
-.PHONY: all simulate figures animation test
+.PHONY: all simulate figures animation timestep test
 
 all: simulate figures
 
@@ -9,7 +9,10 @@ figures:
 	python src/make_figures.py
 
 animation:
-	python src/make_animation.py --max_particles 800 --fps 12 --dpi 110
+	python src/make_animation.py
+
+timestep:
+	python src/check_timestep.py
 
 test:
 	python -m unittest discover -s tests

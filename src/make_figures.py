@@ -55,7 +55,8 @@ def radial_diagnostics(
     """Return binned survival and escape-time diagnostics."""
     bins = np.linspace(r0.min(), r0.max(), n_bins)
     centers = 0.5 * (bins[:-1] + bins[1:])
-    idx = np.digitize(r0, bins)
+    # Include the largest radius in the final interval, as in np.histogram.
+    idx = np.minimum(np.digitize(r0, bins), len(bins) - 1)
 
     survival_fraction = np.full(len(centers), np.nan)
     escaped_count = np.zeros(len(centers), dtype=int)
@@ -164,6 +165,10 @@ def write_analysis_products(
         "most_unstable_radius_center": (
             float(centers[min_index]) if min_index is not None else None
         ),
+        "minimum_survival_bin_centers": (
+            centers[survival_fraction == survival_fraction[min_index]].tolist()
+            if min_index is not None else []
+        ),
         "minimum_survival_fraction": (
             float(survival_fraction[min_index]) if min_index is not None else None
         ),
@@ -213,89 +218,65 @@ def main() -> None:
         binary_separation,
     )
 
-    # Figure 1: original survival curve, kept for continuity with the report.
-    fig1 = plt.figure(figsize=(8, 4.8))
-    ax1 = fig1.add_subplot(111)
-    ax1.plot(centers, survival_fraction, marker="o", linewidth=1.8, markersize=4)
-    ax1.set_title("Survival fraction vs initial orbital radius")
-    ax1.set_xlabel("Initial radius r0 (nondimensional)")
-    ax1.set_ylabel("Fraction surviving at t_end")
-    ax1.set_ylim(-0.02, 1.02)
-    ax1.grid(True, alpha=0.3)
-    fig1.tight_layout()
-    fig1.savefig(FIG_DIR / "survival_fraction_vs_initial_radius.png", dpi=200)
-    plt.close(fig1)
 
-    # Figure 2: combined diagnostics for a portfolio-style repository overview.
-    fig2, (ax2, ax3) = plt.subplots(2, 1, figsize=(8, 7.2), sharex=True)
-    ax2.plot(centers, survival_fraction, color="#1f77b4", linewidth=2.0)
-    ax2.scatter(centers, survival_fraction, color="#1f77b4", s=16)
-    ax2.set_ylabel("Survival fraction")
-    ax2.set_ylim(-0.02, 1.02)
-    ax2.grid(True, alpha=0.25)
-    ax2.set_title("Radial stability diagnostics")
+    ink, blue, rust = "#263c50", "#116398", "#b14b12"
+    plt.rcParams.update({"font.family": "STIXGeneral", "mathtext.fontset": "stix",
+                         "font.size": 12})
 
-    valid_escape = np.isfinite(median_escape_time)
-    ax3.plot(centers[valid_escape], median_escape_time[valid_escape], color="#d62728", linewidth=2.0)
-    ax3.fill_between(
-        centers[valid_escape],
-        escape_band[valid_escape, 0],
-        escape_band[valid_escape, 1],
-        color="#d62728",
-        alpha=0.2,
-        label="25th-75th percentile",
-    )
-    ax3.scatter(centers[valid_escape], median_escape_time[valid_escape], color="#d62728", s=16)
-    ax3.set_xlabel("Initial radius r0 (nondimensional)")
-    ax3.set_ylabel("Median escape time")
-    ax3.grid(True, alpha=0.25)
-    ax3.legend(loc="upper right")
-    fig2.tight_layout()
-    fig2.savefig(FIG_DIR / "instability_diagnostics.png", dpi=200)
-    plt.close(fig2)
+    def format_axis(ax):
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", color="#dce0e5", linewidth=.65, ls="--")
+        ax.spines[["top", "right", "left"]].set_visible(False)
+        ax.spines["bottom"].set_color("#b6c3ce")
+        ax.tick_params(length=0, pad=7, colors=ink, labelsize=11)
 
-    # Figure 3: final positions in the co-rotating frame.
-    final_rot, star1_rot, star2_rot = to_rotating_frame(
-        final_pos, final_star1_pos, final_star2_pos, M1, M2
-    )
+    def plot_survival(ax):
+        format_axis(ax)
+        ax.plot(centers, survival_fraction, "o-", color=blue, lw=1.7, ms=4.5)
+        ax.set_ylim(-.035, 1.02)
+        ax.set_ylabel(f"Fraction remaining at t = {t_end:g}", labelpad=12, fontsize=12)
+        ax.set_xlim(r0.min() - .01, r0.max() + .01)
 
-    fig3 = plt.figure(figsize=(6.6, 6.6))
-    ax4 = fig3.add_subplot(111)
-    ax4.scatter(
-        final_rot[~survived, 0],
-        final_rot[~survived, 1],
-        s=2,
-        alpha=0.10,
-        color="#d62728",
-        label="escaped by t_end",
-    )
-    ax4.scatter(
-        final_rot[survived, 0],
-        final_rot[survived, 1],
-        s=3,
-        alpha=0.55,
-        color="#1f77b4",
-        label="survivors",
-    )
-    ax4.scatter(
-        [star1_rot[0], star2_rot[0]],
-        [star1_rot[1], star2_rot[1]],
-        marker="x",
-        s=[140, 90],
-        color="black",
-        label="primaries",
-    )
-    ax4.set_xlim(-max_radius, max_radius)
-    ax4.set_ylim(-max_radius, max_radius)
-    ax4.set_aspect("equal", adjustable="box")
-    ax4.set_title("Final dust positions in the instantaneous rotating frame")
-    ax4.set_xlabel("x (rotating frame)")
-    ax4.set_ylabel("y (rotating frame)")
-    ax4.grid(True, alpha=0.25)
-    ax4.legend(loc="upper right")
-    fig3.tight_layout()
-    fig3.savefig(FIG_DIR / "final_positions_rotating_frame.png", dpi=200)
-    plt.close(fig3)
+    fig, ax = plt.subplots(figsize=(8, 4), layout="constrained")
+    plot_survival(ax)
+    ax.set_xlabel("Initial radius (D)", labelpad=10, fontsize=12)
+    fig.savefig(FIG_DIR / "survival_fraction_vs_initial_radius.png", dpi=200)
+    plt.close(fig)
+
+    fig, (upper, lower) = plt.subplots(2, 1, figsize=(8, 6.1), sharex=True,
+                                       layout="constrained")
+    plot_survival(upper)
+    format_axis(lower)
+    lower.plot(centers, median_escape_time, "o-", color=rust, lw=1.7, ms=4.5)
+    lower.fill_between(centers, escape_band[:, 0], escape_band[:, 1], color="#e49656",
+                       alpha=.32, lw=0, label="25th–75th percentiles")
+    lower.set_ylim(bottom=0)
+    lower.set_xlabel("Initial radius (D)", labelpad=10, fontsize=12)
+    lower.set_ylabel("Median first crossing time", labelpad=12, fontsize=12)
+    lower.legend(loc="upper left", frameon=False, fontsize=11)
+    fig.savefig(FIG_DIR / "instability_diagnostics.png", dpi=200)
+    plt.close(fig)
+
+    # Show grains that returned as well as those that never left the disk.
+    pos, star1, star2 = to_rotating_frame(final_pos, final_star1_pos, final_star2_pos, M1, M2)
+    returned = ~survived & (np.linalg.norm(pos, axis=1) <= max_radius)
+    fig, ax = plt.subplots(figsize=(7, 6.7), layout="constrained")
+    ax.add_patch(plt.Circle((0, 0), max_radius, fill=False, color="#94a8b9", ls="--"))
+    for mask, color, label in [(survived, blue, "Never crossed"), (returned, rust, "Returned")]:
+        ax.scatter(*pos[mask].T, s=14, color=color, edgecolors="none", alpha=.85,
+                   label=f"{label} ({mask.sum()})")
+    ax.scatter(*np.stack([star1, star2]).T, marker="*", s=[210, 135],
+               c=ink, edgecolors="white", linewidth=.8, label="Stars")
+    ax.set_title(f"Inside the boundary at t = {t_end:g}  ·  rotating frame", fontsize=14,
+                 color=ink, pad=14)
+    limit = 1.05 * max_radius
+    ax.set(xlim=(-limit, limit), ylim=(-limit, limit), aspect="equal",
+           xlabel="x (D)", ylabel="y (D)")
+    ax.spines[:].set_visible(False)
+    ax.tick_params(length=0, colors=ink)
+    ax.legend(loc="upper center", frameon=False, ncol=3, bbox_to_anchor=(.5, -.075))
+    fig.savefig(FIG_DIR / "final_positions_rotating_frame.png", dpi=200)
+    plt.close(fig)
 
 
 if __name__ == "__main__":

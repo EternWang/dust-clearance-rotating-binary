@@ -14,9 +14,38 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from make_figures import radial_diagnostics, write_analysis_products  # noqa: E402
 from simulate_dust import Params, init_primaries, run  # noqa: E402
+from check_timestep import compare, remaining_over_time  # noqa: E402
 
 
 class DustSimulationSmokeTest(unittest.TestCase):
+    def test_first_crossing_counts_use_the_crossing_step(self) -> None:
+        exits = np.array([-1, 1, 2, 2, 5])
+        counts = remaining_over_time(exits, np.array([0, 1, 2, 4, 5, 6]))
+        np.testing.assert_array_equal(counts, [5, 4, 2, 2, 1, 1])
+
+    def test_refinement_holds_end_time_and_initial_sample_fixed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            params = Params(n_particles=40, steps=60, seed=23)
+            rows = list(compare(Path(tmp), params, (1, 2)))
+            self.assertEqual([row["steps"] for row in rows], [60, 120])
+            self.assertEqual([row["end_time"] for row in rows], [1.2, 1.2])
+            self.assertEqual(rows[0]["changed_from_baseline"], 0)
+            a, b = (np.load(Path(tmp) / f"refinement-{i}.npz") for i in (1, 2))
+            with a, b:
+                np.testing.assert_array_equal(a["history_pos"][0], b["history_pos"][0])
+                self.assertEqual(rows[1]["changed_from_baseline"],
+                                 int((a["survived"] != b["survived"]).sum()))
+
+    def test_last_bin_includes_upper_endpoint_and_ties(self) -> None:
+        radii = np.array([0.5, 0.75, 1.0, 1.5, 1.5])
+        exits = np.array([1, 2, 3, 4, -1])
+        _, fractions, counts, medians, _ = radial_diagnostics(
+            radii, exits < 0, exits, 1.0, n_bins=3
+        )
+        np.testing.assert_allclose(fractions, [0.0, 1 / 3])
+        np.testing.assert_array_equal(counts, [2, 2])
+        np.testing.assert_allclose(medians, [1.5, 3.5])
+
     def test_small_run_produces_traceable_outputs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out_path = Path(tmp) / "sim_results.npz"

@@ -1,198 +1,71 @@
-# Dust Clearance in a Rotating Binary
+# Dust around a rotating binary
 
-A reproducible Python project built from a UCSB physics final project on
-**resonance-driven dust clearing** in a rotating binary system.
+In just over two orbits, 936 of the 2,000 dust grains cross the dashed circle.
+Its radius is three times the distance between the two stars.
 
-This repository is structured as a small simulation-and-analysis codebase rather
-than a report dump: it integrates the binary and dust with RK4, generates the
-raw simulation output, derives binned stability diagnostics, and exports both
-static figures and a GitHub-friendly animation.
-It is also organized as a compact computational replication package: simulation
-parameters, generated arrays, derived CSV/JSON summaries, figures, and report artifacts
-are linked through rerunnable code.
+<img src="figures/orbit_evolution.gif" width="720" alt="Two stars orbit their common center as a disk of dust fans into curved streams. At t = 6.30, 1,064 grains have yet to cross the boundary.">
 
-## What this repository demonstrates
+The stars orbit their common center with a separation of *D*. Blue grains stay
+inside the circle through *t* = 40. Orange grains disappear at their first
+crossing.
 
-- vectorized **NumPy** simulation of thousands of test particles
-- a custom fixed-step **RK4** integrator for a coupled binary-plus-dust system
-- derived **data products** (`CSV` and `JSON`) from simulation output
-- scientific visualization with **matplotlib**
-- animated result generation for a portfolio-ready **README GIF**
-- a reproducible workflow that connects code, figures, and report artifacts
-- lightweight smoke tests for the numerical setup and derived diagnostics
+[Full animation (MP4)](https://raw.githubusercontent.com/EternWang/dust-clearance-rotating-binary/main/figures/orbit_evolution.mp4) · [Simulation](src/simulate_dust.py) · [Course report](report/final_project_129_updated.pdf)
 
-## Physical model
+## Time-step sensitivity
 
-- Two primaries are included in the dynamical state and move under their
-  **mutual gravitational attraction**
-- Dust particles are treated as **massless tracers**
-- Dust feels the gravity of both primaries, but the dust does **not** back-react
-  on the binary
-- Default mass ratio: **`M1:M2 = 3:1`**
-- Initial binary separation: **`D = 1`** in nondimensional units
+In the original run, 354 of the 479 remaining grains ended up almost exactly
+on top of the smaller star. How much of that clustering depends on the time
+step? The six runs below start from identical positions and velocities.
 
-## Key results
+<img src="figures/clearance_history.svg" width="398" alt="The finest and coarsest runs switch order near time 20."> <img src="figures/timestep_check.svg" width="398" alt="The six runs retain 479, 757, 543, 368, 330 and 337 grains, of which 354, 592, 299, 24, 9 and 13 finish near a star.">
 
-For the default run (`n_particles=2000`, `steps=2000`, `dt=0.02`, `seed=42`):
+**(a)** The finest run initially retains more grains than the original run
+(*h*₀ = 0.02). The curves cross near *t* = 20. By *t* = 40, the finest run
+retains 142 fewer grains.
 
-| Quantity | Result |
-|---|---:|
-| Mass ratio | `M1/M2 = 3.0` |
-| Particles simulated | `2000` |
-| Surviving particles at `t_end` | `479` |
-| Escaped particles at `t_end` | `1521` |
-| Overall survival fraction | `0.2395` |
-| Median escape time | `4.76` |
-| Most unstable initial radius bin | `r0 ~= 1.711` |
-| Minimum survival fraction | `0.0000` |
-| Mean binary separation | `0.99999985` |
-| Binary separation std. dev. | `7.33e-08` |
+**(b)** Each step to the right halves the time step. The two finest runs
+retain 330 and 337 grains. Only 9 and 13 of those grains, respectively,
+finish within 0.05 *D* of either star.
 
-Interpretation:
+[Time series](outputs/remaining_over_time.csv) · [Final counts](outputs/timestep_check.csv)
 
-- Stability depends strongly on the particle's **initial orbital radius**
-- The deepest depletion in this run occurs near **`r0 ~= 1.71`**
-- The system shows **radial "danger zones"** consistent with resonance-driven clearing
-- The binary separation stays essentially fixed, which is what we expect for a
-  correctly initialized circular two-body orbit integrated with a small RK4 step
+## The experiment
 
-## Why RK4 here?
+One star has three times the mass of the other. A fourth-order Runge–Kutta
+integrator advances the stars and the grains together. The grains feel both
+stars but exert no force on them or on one another. Gravity is softened within
+0.05 *D* of each star. Initial grain radii range from 0.5 to 2 *D*.
 
-This project uses a classic fourth-order Runge-Kutta step to update the
-positions and velocities of:
+The animation and [radial profiles](figures/instability_diagnostics.png) use
+the original step of 0.02 and seed 42. Two neighboring bins, centered at
+1.71 and 1.75 *D*, lost all 101 of their grains. A crossing can be temporary. Of the
+1,521 grains that crossed, 144 were [back inside at the end](figures/final_positions_rotating_frame.png).
 
-- primary 1
-- primary 2
-- every dust particle
+## Reproduce the figures
 
-At each timestep, RK4 evaluates the derivatives four times:
-
-```text
-k1 = f(y_n)
-k2 = f(y_n + 0.5 dt k1)
-k3 = f(y_n + 0.5 dt k2)
-k4 = f(y_n + dt k3)
-
-y_{n+1} = y_n + (dt/6) (k1 + 2k2 + 2k3 + k4)
-```
-
-Why it helps here:
-
-- it is much more accurate than a simple Euler update at the same timestep
-- it handles the time-dependent gravitational field from the moving primaries well
-- it is still easy to read and explain in a portfolio project
-
-## Orbit evolution (README animation)
-
-The animation below is generated from downsampled trajectory snapshots saved by
-the RK4 integrator. Unlike the earlier fixed-orbit version of the project, both
-primaries now move explicitly in the animation.
-
-![Orbit evolution GIF](figures/orbit_evolution.gif)
-
-## Static analysis outputs
-
-### Instability diagnostics
-
-This figure combines two analysis views:
-
-- top: survival fraction vs initial radius
-- bottom: median escape time of escaped particles vs initial radius
-
-![Instability diagnostics](figures/instability_diagnostics.png)
-
-### Final positions in the rotating frame
-
-![Final positions](figures/final_positions_rotating_frame.png)
-
-## Data products written by the pipeline
-
-The repository now writes structured outputs in addition to figures:
-
-- `outputs/sim_results.npz`
-  downsampled trajectory history, final positions, survival mask, escape times,
-  and run parameters
-- `outputs/radial_diagnostics.csv`
-  radius-binned survival and escape-time summary
-- `outputs/analysis_summary.json`
-  headline metrics suitable for reports or dashboards
-
-## Reproduce the analysis
+With Python 3.12, run the following from the repository root.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
-python src/simulate_dust.py --n_particles 2000 --steps 2000 --dt 0.02 --seed 42 --save_every 20
+python -m pip install -r requirements.txt
+python src/simulate_dust.py
 python src/make_figures.py
-python src/make_animation.py --max_particles 800 --fps 12 --dpi 110
-```
-
-If `make` is available:
-
-```bash
-make all
-make animation
-```
-
-Smoke test:
-
-```bash
+python src/check_timestep.py
 python -m unittest discover -s tests
 ```
 
-Generated assets are written to:
+To redraw the comparison from the CSV files without rerunning the simulations,
+use `python src/check_timestep.py --plot-only`.
 
-- `figures/survival_fraction_vs_initial_radius.png`
-- `figures/instability_diagnostics.png`
-- `figures/final_positions_rotating_frame.png`
-- `figures/orbit_evolution.gif`
+The [archived run](outputs/sim_results.npz) stores every twentieth step.
+The animation script reruns the model and checks all 101 stored snapshots
+and every first-crossing time before rendering. It requires FFmpeg on the
+path and the Python bindings for Skia.
 
-## Repository structure
-
-```text
-.
-|-- src/
-|   |-- simulate_dust.py
-|   |-- make_figures.py
-|   `-- make_animation.py
-|-- outputs/
-|   |-- sim_results.npz
-|   |-- radial_diagnostics.csv
-|   `-- analysis_summary.json
-|-- figures/
-|   |-- survival_fraction_vs_initial_radius.png
-|   |-- instability_diagnostics.png
-|   |-- final_positions_rotating_frame.png
-|   `-- orbit_evolution.gif
-|-- report/
-|   |-- report.tex
-|   `-- final_project_129_updated.pdf
-`-- summary/
-    |-- one_page_summary.tex
-    `-- one_page_summary.pdf
+```bash
+python -m pip install skia-python==144.1
+python src/make_animation.py
+python src/make_animation.py --output full.mp4 --width 1512 --fps 30 --end 40 --speed 1.25
+ffmpeg -i full.mp4 -vf scale=1080:720 -c:v libx264 -crf 21 -movflags +faststart figures/orbit_evolution.mp4
 ```
 
-## Project origin
-
-This repository is adapted from a UCSB physics course final project. The goal of
-the GitHub version is to present the work as a **reproducible numerical-analysis
-project** with clear data products, visual diagnostics, and readable Python.
-
-The PDF in `report/` is the original course artifact. The GitHub version of the
-project extends that baseline by integrating the binary self-consistently with
-RK4 and by adding analysis products and animation assets for portfolio use.
-
-## Modeling notes
-
-This is a simplified numerical experiment, not a full astrophysical disk model. Dust
-particles are massless tracers; close encounters are softened; gas drag, collisions,
-radiation pressure, and particle-size distributions are outside the scope of the
-repository. The value of the project is the transparent simulation workflow and the
-diagnostic treatment of where particles remain stable or clear out.
-
-## Attribution
-
-Author: Hongyu Wang.  
-Course context: UCSB Physics final project; instructor David Berenstein.
+Hongyu Wang · UCSB Physics · Course instructor David Berenstein
